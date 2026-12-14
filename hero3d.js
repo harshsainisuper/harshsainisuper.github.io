@@ -1,5 +1,5 @@
 /* "Camera buddy": a chunky low-poly movie camera on a tripod in the hero.
-   It turns to film your cursor, its record light blinks and the film reels spin.
+   It turns to film your cursor and its record light blinks.
    Click it to take a photo (flash, shutter click, a line of text).
    Loaded lazily by app.js after the page has finished loading, desktop only. */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js";
@@ -107,24 +107,6 @@ head.add(mesh(new THREE.CylinderGeometry(.16, .2, .38, 8).rotateX(Math.PI / 2), 
 head.add(mesh(new THREE.BoxGeometry(.24, .5, .9), M.bodyLight, .74, .45, -.05));         // side door
 head.add(mesh(new THREE.BoxGeometry(.06, .2, .2), M.metal, .88, .5, .15));               // door latch
 
-// film magazine: two reels on top
-const reels = [];
-function reel(z, r) {
-  const g = new THREE.Group();
-  g.position.set(0, .92 + r, z);
-  g.rotation.z = Math.PI / 2;                              // axle along x, so the reel faces sideways
-  g.add(mesh(new THREE.CylinderGeometry(r, r, .34, 10), M.dark));
-  g.add(mesh(new THREE.CylinderGeometry(r * .3, r * .3, .38, 6), M.metal));
-  for (let k = 0; k < 3; k++) {                            // spokes on both faces, so the spin reads
-    for (const s of [-1, 1]) {
-      const spoke = mesh(new THREE.BoxGeometry(r * 1.7, .02, .08), M.bodyLight, 0, s * .175, 0);
-      spoke.rotation.y = k * Math.PI / 3;
-      g.add(spoke);
-    }
-  }
-  head.add(g); reels.push(g);
-}
-reel(.38, .42); reel(-.55, .36);
 
 // lens: low-poly barrel, hood, glass "eye" with an iris and a glint
 const lens = new THREE.Group(); lens.position.set(0, .45, .8); head.add(lens);
@@ -340,8 +322,7 @@ function frame(now) {
     iris.scale.setScalar(iris.scale.x + (irisS - iris.scale.x) * ease(.15));
   }
 
-  // reels spin, record light blinks, the whole buddy breathes a little
-  reels.forEach((r, i) => r.rotation.y += (i ? -.03 : .025) * dt * (hovered ? 2.5 : 1));
+  // record light blinks, the whole buddy breathes a little
   const on = Math.floor(t * 1.4) % 2 === 0;
   M.rec.emissiveIntensity = on ? 2.2 : .15;
   stepFall(dt);

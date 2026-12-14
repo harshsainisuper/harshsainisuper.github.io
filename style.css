@@ -288,7 +288,6 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(6px)}
 :root{
   --bg:#0b0b0c; --panel:#0b0b0c; --panel-2:#141416; --line:#1f1f22; --line-2:#2e2e33;
   --text:#ededee; --muted:#8e8e95; --dim:#5c5c63;
-  --c1:#3a3a40; --c2:#333338; --c3:#404046; --c4:#38383d; --c5:#424248; --c6:#36363b;
   --display:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --radius:10px; --tl-h:52px;
 }
@@ -361,9 +360,7 @@ section{padding-top:clamp(72px,11vw,140px);padding-bottom:clamp(72px,11vw,140px)
 .pg-stats div{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
 .pg-stats b{font-weight:500}
 .pg-timeline{background:none;border-color:var(--line)}
-.pg-clip{color:var(--text);border-radius:4px}
-.pg-clip::after{background:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 5px);opacity:.12}
-.pg-clip.boring{filter:none;opacity:.35}
+.pg-clip{border-radius:5px}
 .pg-razor-line{box-shadow:none}
 
 /* reviews: plain quotes divided by hairlines */
@@ -394,9 +391,7 @@ section{padding-top:clamp(72px,11vw,140px);padding-bottom:clamp(72px,11vw,140px)
 /* timeline: slim, grey, active section white */
 .timeline{background:#0b0b0cf2;border-top-color:var(--line);padding-top:10px;padding-bottom:10px}
 .tl-labels,.tl-a,.tl-hint{display:none}
-.tl-clip{background:var(--panel-2);color:var(--muted);opacity:1;font-weight:400;font-size:.62rem}
-.tl-clip:hover{background:#1c1c20;opacity:1}
-.tl-clip.on{background:var(--text);color:var(--bg);box-shadow:none}
+.tl-clip{font-weight:500;font-size:.62rem;opacity:.35}
 .tl-playhead{top:-4px;bottom:-4px}
 .tl-playhead i{width:10px;height:8px}
 body.autoplay .tl-playhead{box-shadow:none}

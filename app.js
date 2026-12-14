@@ -442,7 +442,7 @@ addEventListener("keydown", e => {
   const ok = !reduceMotion && matchMedia("(min-width: 760px) and (hover: hover)").matches &&
     (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
   if (!ok) return;
-  const go = () => import("./hero3d.js?v=12").catch(err => console.warn("3D hero skipped:", err));
+  const go = () => import("./hero3d.js?v=13").catch(err => console.warn("3D hero skipped:", err));
   const idle = window.requestIdleCallback || (cb => setTimeout(cb, 200));
   if (document.readyState === "complete") idle(go); else addEventListener("load", () => idle(go));
 })();
