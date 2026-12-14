@@ -216,16 +216,27 @@ buildWave();
 
 const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
 let lastActive = -1;
+/* One "read line" drives both the lit clip and the playhead, so they can't disagree.
+   It slides linearly from the page top (scroll 0) to the page bottom (max scroll).
+   The section under it is lit, and the playhead sits at the same fraction of that clip. */
+const docTop = el => el.getBoundingClientRect().top + scrollY;
+const readLine = y => y * (1 + innerHeight / Math.max(1, maxScroll()));
+function clipBox(i) {
+  const b = tlBtns[i].getBoundingClientRect(), r = tlBody.getBoundingClientRect();
+  return { left: b.left - r.left, width: b.width };
+}
 function onScroll() {
   const p = clamp(scrollY / Math.max(1, maxScroll()), 0, 1);
-  playhead.style.transform = `translateX(${p * tlBody.clientWidth}px)`;
+  const line = readLine(scrollY);
+  let a = 0; sections.forEach((s, i) => { if (docTop(s) <= line) a = i; });
+  const top = docTop(sections[a]), h = sections[a].offsetHeight;
+  const f = clamp((line - top) / Math.max(1, h), 0, 1);
+  const c = clipBox(a);
+  playhead.style.transform = `translateX(${c.left + f * c.width}px)`;
   playhead.setAttribute("aria-valuenow", Math.round(p * 100));
   // timecode: whole page = 2m30s at 24fps
-  const f = Math.round(p * 150 * 24), fr = f % 24, s = Math.floor(f / 24);
+  const fr0 = Math.round(p * 150 * 24), fr = fr0 % 24, s = Math.floor(fr0 / 24);
   $("#timecode").textContent = `00:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}:${String(fr).padStart(2, "0")}`;
-  // active clip
-  const mid = scrollY + innerHeight * .4;
-  let a = 0; sections.forEach((s, i) => { if (s.offsetTop <= mid) a = i; });
   if (a !== lastActive) { tlBtns.forEach((b, i) => b.classList.toggle("on", i === a)); lastActive = a; }
 }
 addEventListener("scroll", () => requestAnimationFrame(onScroll), { passive: true });
@@ -251,9 +262,12 @@ tlClips.addEventListener("click", e => { const b = e.target.closest(".tl-clip");
 // drag-to-scrub
 let scrubbing = false, dragged = false;
 function scrubTo(x) {
-  const r = tlBody.getBoundingClientRect();
-  const p = clamp((x - r.left) / r.width, 0, 1);
-  scrollTo({ top: p * maxScroll(), behavior: "auto" });
+  // inverse of onScroll: x -> clip + fraction -> read line -> scroll position
+  const rx = x - tlBody.getBoundingClientRect().left;
+  let i = 0; tlBtns.forEach((_, k) => { if (clipBox(k).left <= rx) i = k; });
+  const c = clipBox(i), f = clamp((rx - c.left) / Math.max(1, c.width), 0, 1);
+  const line = docTop(sections[i]) + f * sections[i].offsetHeight;
+  scrollTo({ top: clamp(line / (1 + innerHeight / Math.max(1, maxScroll())), 0, maxScroll()), behavior: "auto" });
 }
 tlBody.addEventListener("pointerdown", e => {
   if (e.button !== 0) return;
