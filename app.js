@@ -112,16 +112,22 @@ function toast(msg) {
   const words = ["gaming creators", "finance channels", "brands", "reaction channels", "your next video"];
   const colors = ["var(--c3)", "var(--c4)", "var(--c2)", "var(--c5)", "var(--accent)"];
   const w = $("#roleWord"), box = w.parentElement;
-  let i = 0;
-  if (!reduceMotion) setInterval(() => {
+  let i = 0, timer = 0;
+  // show niche n; the 3D blob listens for "rolechange" and morphs to the matching look
+  function show(n) {
     w.classList.add("out");
     setTimeout(() => {
-      i = (i + 1) % words.length;
+      i = n % words.length;
       w.textContent = words[i]; box.style.background = colors[i];
       w.classList.remove("out"); w.classList.add("in");
       setTimeout(() => w.classList.remove("in"), 400);
+      dispatchEvent(new CustomEvent("rolechange", { detail: i }));
     }, 250);
-  }, 2400);
+  }
+  function loop() { clearInterval(timer); timer = setInterval(() => show(i + 1), 3600); }
+  // clicking the blob jumps to the next niche and restarts the clock
+  window.__setRole = n => { show(n); if (!reduceMotion) loop(); };
+  if (!reduceMotion) loop();
 })();
 
 /* ---------- Work grid + lazy player ---------- */
@@ -442,7 +448,7 @@ addEventListener("keydown", e => {
   const ok = !reduceMotion && matchMedia("(min-width: 760px) and (hover: hover)").matches &&
     (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
   if (!ok) return;
-  const go = () => import("./hero3d.js?v=7").catch(err => console.warn("3D hero skipped:", err));
+  const go = () => import("./hero3d.js?v=8").catch(err => console.warn("3D hero skipped:", err));
   const idle = window.requestIdleCallback || (cb => setTimeout(cb, 200));
   if (document.readyState === "complete") idle(go); else addEventListener("load", () => idle(go));
 })();
