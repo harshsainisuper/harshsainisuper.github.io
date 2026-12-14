@@ -398,7 +398,7 @@ body.autoplay .tl-playhead{box-shadow:none}
 
 /* camera buddy photo flash */
 .hero3d canvas{cursor:default}
-.cam-flash{position:absolute;inset:0;z-index:3;pointer-events:none;background:#fff;opacity:0}
+.cam-flash{position:fixed;inset:0;z-index:200;pointer-events:none;background:#fff;opacity:0}
 .cam-flash.go{animation:camFlash .55s ease-out}
 @keyframes camFlash{0%{opacity:.85}100%{opacity:0}}
 

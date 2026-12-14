@@ -20,7 +20,8 @@ const flash = document.createElement("div");
 flash.className = "cam-flash";
 monitor.prepend(fade);
 monitor.prepend(wrap);
-monitor.append(tip, flash);
+monitor.append(tip);
+document.body.append(flash);                       // flash covers the whole screen, above the top bar and timeline
 
 /* ---------- Renderer / scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
