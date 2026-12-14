@@ -72,6 +72,30 @@ section{padding:clamp(64px,10vw,120px) clamp(18px,5vw,64px);max-width:1280px;mar
 .monitor-guides i:nth-child(2){top:-1px;right:-1px;border-width:2px 2px 0 0}
 .monitor-guides i:nth-child(3){bottom:-1px;left:-1px;border-width:0 0 2px 2px}
 .monitor-guides i:nth-child(4){bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+/* 3D carousel layering: canvas at the back, a fade for legibility, text on top.
+   Text ignores the pointer so drags reach the canvas; links/buttons stay clickable. */
+.monitor{isolation:isolate}
+.hero3d{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity 1.2s ease}
+.hero3d.ready{opacity:1}
+.hero3d canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.hero3d.pointing canvas{cursor:pointer}
+.hero3d.grabbing canvas{cursor:grabbing}
+.monitor-fade{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s;
+  background:linear-gradient(90deg,#121419 0%,#121419e6 30%,#12141900 62%)}
+.monitor.has3d .monitor-fade{opacity:1}
+.monitor>.eyebrow,.monitor>.kinetic,.monitor>.role,.monitor>.lede,.monitor>.cta-row{position:relative;z-index:1}
+.monitor-meta,.monitor-guides{z-index:1}
+.monitor.has3d>.eyebrow,.monitor.has3d>.kinetic,.monitor.has3d>.role,.monitor.has3d>.lede,.monitor.has3d>.cta-row{pointer-events:none}
+.monitor.has3d .cta-row a,.monitor.has3d button{pointer-events:auto}
+@media (min-width:900px){
+  .monitor.has3d .kinetic .big{font-size:clamp(5rem,11.5vw,10.5rem)}
+  .monitor.has3d .lede{max-width:44ch}
+  .kinetic .big{transition:font-size .6s cubic-bezier(.2,.8,.2,1)}
+}
+.clip-tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;max-width:280px;padding:.45em .75em;border-radius:8px;
+  background:var(--text);color:var(--bg);font-size:.75rem;font-weight:600;opacity:0;transition:opacity .15s;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip-tip.on{opacity:1}
 .eyebrow{display:flex;align-items:center;gap:10px;font-size:.8rem;color:var(--muted);margin-bottom:18px}
 .live{width:8px;height:8px;border-radius:50%;background:var(--c6);box-shadow:0 0 0 0 #7bd38999;animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 10px #7bd38900}100%{box-shadow:0 0 0 0 #7bd38900}}

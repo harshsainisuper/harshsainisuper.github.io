@@ -161,6 +161,7 @@ function toast(msg) {
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     if (!dlg.open) dlg.showModal();
   }
+  window.openVideo = openVideo;   // used by the 3D hero carousel
   grid.addEventListener("click", e => {
     const b = e.target.closest("button[data-id]"); if (!b) return;
     const { id, start, title } = b.dataset;
@@ -434,3 +435,14 @@ addEventListener("keydown", e => {
   else if (k === "?" || (k === "/" && e.shiftKey)) help.showModal();
   else if (k === "delete" || k === "backspace") { if (isInView($("#playground"))) { e.preventDefault(); window.__pgRemoveSel(); } }
 });
+
+/* ---------- 3D hero carousel (three.js), loaded only when it can run well ---------- */
+(function load3D() {
+  window.__VIDEOS = VIDEOS;
+  const ok = !reduceMotion && matchMedia("(min-width: 760px) and (hover: hover)").matches &&
+    (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
+  if (!ok) return;
+  const go = () => import("./hero3d.js?v=5").catch(err => console.warn("3D hero skipped:", err));
+  const idle = window.requestIdleCallback || (cb => setTimeout(cb, 200));
+  if (document.readyState === "complete") idle(go); else addEventListener("load", () => idle(go));
+})();
