@@ -90,7 +90,11 @@ section{padding:clamp(64px,10vw,120px) clamp(18px,5vw,64px);max-width:1280px;mar
 .lede{max-width:56ch;margin-top:18px;color:var(--muted);font-size:clamp(1rem,1.5vw,1.15rem)}
 .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .monitor-meta{position:absolute;left:clamp(16px,3vw,32px);right:clamp(16px,3vw,32px);bottom:16px;display:flex;gap:18px;font-size:.7rem;color:var(--dim);flex-wrap:wrap}
-.monitor-meta span:last-child{margin-left:auto}
+.monitor-meta :last-child{margin-left:auto}
+.final-cut{font:inherit;color:inherit;padding:0;cursor:pointer;border-bottom:1px dashed transparent;transition:color .2s,border-color .2s}
+.final-cut:hover{color:var(--text);border-color:var(--dim)}
+.player.rick .player-inner{animation:rickShake .5s 2}
+@keyframes rickShake{25%{transform:rotate(-1deg)}75%{transform:rotate(1deg)}}
 
 /* ============ Clients marquee ============ */
 .clients{padding-top:24px;padding-bottom:24px;text-align:center}

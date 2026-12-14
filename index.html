@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://i.ytimg.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body data-tool="select">
 
@@ -59,8 +59,8 @@
         <a class="btn btn-primary" href="#work">▶ Watch my work</a>
         <a class="btn btn-ghost" href="#playground">Try the razor tool ✂</a>
       </div>
-      <div class="monitor-meta mono" aria-hidden="true">
-        <span>1920×1080</span><span>23.976 fps</span><span id="fpsLabel">Program: Portfolio_v26_FINAL_final.prproj</span>
+      <div class="monitor-meta mono">
+        <span aria-hidden="true">1920×1080</span><span aria-hidden="true">23.976 fps</span><button class="final-cut" id="finalCut" title="Open project">Program: Portfolio_v26_FINAL_final.prproj</button>
       </div>
     </div>
   </section>
@@ -190,6 +190,7 @@
     <dt><kbd>C</kbd></dt><dd>Razor tool (playground)</dd>
     <dt><kbd>Del</kbd></dt><dd>Ripple-delete selected clip</dd>
     <dt><kbd>Esc</kbd></dt><dd>Close</dd>
+    <dt><kbd>↑↑↓↓←→←→BA</kbd></dt><dd>???</dd>
   </dl>
   <button class="btn btn-ghost sm" id="helpClose">Got it</button>
 </dialog>
@@ -197,7 +198,7 @@
 <div class="cursor-razor" id="cursorRazor" aria-hidden="true">✂</div>
 <div class="toast mono" id="toast" role="status"></div>
 
-<link rel="stylesheet" href="portrait.css?v=3" media="print" onload="this.media='all'">
-<script src="app.js?v=3" defer></script>
+<link rel="stylesheet" href="portrait.css?v=4" media="print" onload="this.media='all'">
+<script src="app.js?v=4" defer></script>
 </body>
 </html>

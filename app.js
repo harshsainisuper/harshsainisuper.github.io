@@ -155,18 +155,37 @@ function toast(msg) {
   });
 
   const dlg = $("#player"), frame = $("#playerFrame");
-  grid.addEventListener("click", e => {
-    const b = e.target.closest("button[data-id]"); if (!b) return;
-    const { id, start, title } = b.dataset;
+  function openVideo(id, start, title) {
     $("#playerTitle").textContent = title;
     frame.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&start=${start}" title="${title}"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
+  }
+  grid.addEventListener("click", e => {
+    const b = e.target.closest("button[data-id]"); if (!b) return;
+    const { id, start, title } = b.dataset;
+    openVideo(id, start, title);
   });
   const close = () => dlg.close();
   $("#playerClose").addEventListener("click", close);
   dlg.addEventListener("click", e => { if (e.target === dlg) close(); });
-  dlg.addEventListener("close", () => { frame.innerHTML = ""; });
+  dlg.addEventListener("close", () => { frame.innerHTML = ""; dlg.classList.remove("rick"); });
+
+  /* ---- Easter egg: the "final cut" is a rickroll ---- */
+  function rickroll() {
+    stopAuto();
+    dlg.classList.add("rick");
+    openVideo("dQw4w9WgXcQ", 0, "Portfolio_v26_FINAL_final_REALLY_FINAL.mp4");
+    toast("🕺 You've been rickrolled. Now you know I edit with surprises.");
+  }
+  $("#finalCut").addEventListener("click", rickroll);
+  const konami = ["arrowup","arrowup","arrowdown","arrowdown","arrowleft","arrowright","arrowleft","arrowright","b","a"];
+  let kPos = 0;
+  addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    kPos = k === konami[kPos] ? kPos + 1 : (k === konami[0] ? 1 : 0);
+    if (kPos === konami.length) { kPos = 0; if ($("#help").open) $("#help").close(); rickroll(); }
+  });
 })();
 
 /* ---------- Reviews ---------- */
