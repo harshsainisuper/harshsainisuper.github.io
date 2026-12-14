@@ -289,7 +289,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(6px)}
   --bg:#0b0b0c; --panel:#0b0b0c; --panel-2:#141416; --line:#1f1f22; --line-2:#2e2e33;
   --text:#ededee; --muted:#8e8e95; --dim:#5c5c63;
   --c1:#3a3a40; --c2:#333338; --c3:#404046; --c4:#38383d; --c5:#424248; --c6:#36363b;
-  --display:"Inter Tight",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --radius:10px; --tl-h:52px;
 }
 body{background:var(--bg);background-image:none;font-size:16px;letter-spacing:-.005em}
