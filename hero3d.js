@@ -86,29 +86,36 @@ clips.forEach(([id], i) => {
 const R = 1.35;                         // reel radius (outer film layer)
 const SH = 0.95;                        // film strip width (world units)
 const FL = SH * (FW / FH);              // world length of one frame
-const REEL_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, -0.7, 0));   // reel seen at an angle
+/* Like a real reel: the film's width runs along the reel's axle, and it leaves the reel
+   tangentially, straight down off the front edge, with no twist at the exit.
+   Lower down the hanging tail turns gently to face the viewer. */
+const AXIS = new THREE.Vector3(0.52, 0.06, 0.85).normalize();       // reel axle: face turned towards the viewer
+const UP = new THREE.Vector3(0, 1, 0).sub(AXIS.clone().multiplyScalar(AXIS.y)).normalize();
+const FRONT = new THREE.Vector3().crossVectors(UP, AXIS).normalize(); // in the reel plane, towards the camera
+if (FRONT.z < 0) FRONT.negate();
+const REEL_Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS);
 const pts = [], wid = [];               // position + "width direction" per sample
-const TURNS = 1.1;
+const TURNS = 0.97;                     // just under one wrap, so the inner end never meets the exit
 {
-  const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(REEL_Q);
-  const th0 = Math.PI - TURNS * Math.PI * 2, th1 = Math.PI, n = 280;
-  for (let i = 0; i <= n; i++) {        // counter-clockwise round the reel, spiralling out slightly
-    const t = i / n, th = th0 + (th1 - th0) * t;
-    const r = R - 0.06 * (1 - t) * TURNS;
-    pts.push(new THREE.Vector3(Math.cos(th) * r, Math.sin(th) * r, 0).applyQuaternion(REEL_Q));
-    wid.push(axis.clone());
+  const n = 260;
+  for (let i = 0; i <= n; i++) {        // wound round the reel, spiralling out to the exit point
+    const t = i / n, th = TURNS * Math.PI * 2 * (1 - t);      // th -> 0 = front edge of the reel
+    const r = R - 0.07 * (1 - t);
+    pts.push(FRONT.clone().multiplyScalar(Math.cos(th) * r).addScaledVector(UP, Math.sin(th) * r));
+    wid.push(AXIS.clone());
   }
-  // leaves the reel's left edge heading straight down, then curls forward towards the camera
+  // straight down off the front edge, then curling gently forward
   const E = pts[pts.length - 1].clone();
   const curve = new THREE.CubicBezierCurve3(
-    E, E.clone().add(new THREE.Vector3(0, -1.3, 0)),
-    E.clone().add(new THREE.Vector3(0.35, -2.6, 1.3)),
-    E.clone().add(new THREE.Vector3(-0.25, -4.6, 3.0)));
+    E, E.clone().addScaledVector(UP, -1.4),
+    E.clone().addScaledVector(UP, -2.7).add(new THREE.Vector3(0, 0, 0.9)),
+    E.clone().addScaledVector(UP, -4.6).add(new THREE.Vector3(-0.2, 0, 2.3)));
+  const FACE = new THREE.Vector3(1, 0, -0.12).normalize();           // width that faces the camera
   const m = 220;
   for (let i = 1; i <= m; i++) {
     const t = i / m, p = curve.getPoint(t), T = curve.getTangent(t);
-    const k = THREE.MathUtils.smootherstep(t, 0.02, 0.4);    // twist from "on the reel" to "facing you"
-    const w = axis.clone().lerp(new THREE.Vector3(1, 0, 0), k);
+    const k = THREE.MathUtils.smootherstep(t, 0.3, 0.95);    // slow, late turn: no corkscrew near the reel
+    const w = AXIS.clone().lerp(FACE, k);
     w.sub(T.clone().multiplyScalar(w.dot(T))).normalize();
     pts.push(p); wid.push(w);
   }
