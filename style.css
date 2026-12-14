@@ -401,6 +401,12 @@ section{padding-top:clamp(72px,11vw,140px);padding-bottom:clamp(72px,11vw,140px)
 .tl-playhead i{width:10px;height:8px}
 body.autoplay .tl-playhead{box-shadow:none}
 
+/* camera buddy photo flash */
+.hero3d canvas{cursor:default}
+.cam-flash{position:absolute;inset:0;z-index:3;pointer-events:none;background:#fff;opacity:0}
+.cam-flash.go{animation:camFlash .55s ease-out}
+@keyframes camFlash{0%{opacity:.85}100%{opacity:0}}
+
 /* dialogs / toast */
 .player-inner,.help{border-color:var(--line);background:var(--bg)}
 

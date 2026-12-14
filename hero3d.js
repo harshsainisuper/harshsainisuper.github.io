@@ -1,13 +1,11 @@
-/* 3D film reel for the hero "monitor".
-   A reel on the right unspools a 35mm strip whose frames are the real video thumbnails.
-   The film runs continuously; drag to scrub it, hover to slow it and see the title, click to play.
+/* "Camera buddy": a chunky low-poly movie camera on a tripod in the hero.
+   It turns to film your cursor, its record light blinks and the film reels spin.
+   Click it to take a photo (flash, shutter click, a line of text).
    Loaded lazily by app.js after the page has finished loading, desktop only. */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js";
 
 const monitor = document.querySelector(".monitor");
-const VIDEOS = window.__VIDEOS || [];
-if (!monitor || !VIDEOS.length) throw new Error("hero3d: nothing to show");
-const FOLDER_COL = { gaming: "#8b8f98", talking: "#8b8f98", reaction: "#8b8f98" };   // minimal: one neutral tag colour
+if (!monitor) throw new Error("hero3d: no monitor");
 
 /* ---------- DOM ---------- */
 const wrap = document.createElement("div");
@@ -17,260 +15,262 @@ const fade = document.createElement("div");
 fade.className = "monitor-fade";
 const tip = document.createElement("div");
 tip.className = "clip-tip mono";
+tip.textContent = "Click to take a photo";
+const flash = document.createElement("div");
+flash.className = "cam-flash";
 monitor.prepend(fade);
 monitor.prepend(wrap);
-monitor.appendChild(tip);
+monitor.append(tip, flash);
 
 /* ---------- Renderer / scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 wrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x111317, 9, 17);
-const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60);
-camera.position.set(0, 0, 11);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+camera.position.set(0, 0.6, 14);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x222226, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(-4, 7, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(512, 512);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 25 });
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffd2c4, 0.6);
+fill.position.set(5, 1, 4);
+scene.add(fill);
 
-/* ---------- Film strip texture: motion-picture layout ----------
-   u runs along the strip (one frame after another), v runs across it.
-   Each picture is drawn turned 90° so it reads upright once the strip hangs vertically. */
-const clips = [0, 7, 16, 1, 8, 18, 2, 9, 17, 3, 10, 19, 4, 12].map(i => VIDEOS[i]).filter(Boolean);
-const NF = clips.length;
-const IMG_W = 256, IMG_H = 144, GAP = 18, BAND = 30;
-const FW = IMG_H + GAP;                 // px along the strip per frame
-const FH = IMG_W + BAND * 2;            // px across the strip
-const atlas = document.createElement("canvas");
-atlas.width = FW * NF; atlas.height = FH;
-const g = atlas.getContext("2d");
-const filmTex = new THREE.CanvasTexture(atlas);
-filmTex.colorSpace = THREE.SRGBColorSpace;
-filmTex.wrapS = THREE.RepeatWrapping;
-filmTex.anisotropy = 8;
+/* ---------- Materials: flat-shaded greys + one orange accent ---------- */
+const flat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: .75, metalness: .05, ...extra });
+const M = {
+  body: flat(0x5a5a62), bodyLight: flat(0x7c7c85), dark: flat(0x26262b), mid: flat(0x3c3c43),
+  metal: flat(0x8d8d94, { metalness: .4, roughness: .45 }),
+  accent: flat(0xff4d2e, { emissive: 0xff4d2e, emissiveIntensity: .25 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: .08, metalness: .6 }),
+  white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  rec: new THREE.MeshStandardMaterial({ color: 0xff4d2e, emissive: 0xff2a10, emissiveIntensity: 2 }),
+};
+const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+};
 
-function drawBase() {
-  g.clearRect(0, 0, atlas.width, FH);
-  g.fillStyle = "#0b0b0d";
-  g.fillRect(0, 0, atlas.width, FH);
-  // sprocket holes: punched out to transparent
-  g.globalCompositeOperation = "destination-out";
-  const hw = 13, hh = 16, step = FW / 4;              // 4 perforations per frame, like 35mm
-  for (let x = (step - hw) / 2; x < atlas.width; x += step) {
-    g.beginPath(); g.roundRect(x, (BAND - hh) / 2, hw, hh, 3); g.fill();
-    g.beginPath(); g.roundRect(x, FH - BAND + (BAND - hh) / 2, hw, hh, 3); g.fill();
-  }
-  g.globalCompositeOperation = "source-over";
-  clips.forEach(([, , , folder], i) => {
-    const x = i * FW + GAP / 2;
-    g.fillStyle = "#1c1e24"; g.fillRect(x, BAND, IMG_H, IMG_W);          // placeholder until the thumb loads
-    g.fillStyle = FOLDER_COL[folder] || "#fff";                           // folder colour tag in the edge band
-    g.fillRect(x, FH - 4, 34, 3);
-  });
-}
-drawBase();
-function drawPicture(img, i) {
-  const cx = i * FW + GAP / 2 + IMG_H / 2, cy = BAND + IMG_W / 2;
-  g.save(); g.translate(cx, cy); g.rotate(ROT);
-  g.drawImage(img, -IMG_W / 2, -IMG_H / 2, IMG_W, IMG_H);
-  g.restore();
-}
-const ROT = Math.PI / 2;                 // strip u maps to screen "up" when hanging, so pre-rotate the picture
-clips.forEach(([id], i) => {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => { drawPicture(img, i); filmTex.needsUpdate = true; };
-  img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-});
-
-/* ---------- Path: wound round the reel, then dropping off its left side and curling towards you ---------- */
-const R = 1.35;                         // reel radius (outer film layer)
-const SH = 0.95;                        // film strip width (world units)
-const FL = SH * (FW / FH);              // world length of one frame
-/* Like a real reel: the film's width runs along the reel's axle, and it leaves the reel
-   tangentially, straight down off the front edge, with no twist at the exit.
-   Lower down the hanging tail turns gently to face the viewer. */
-const AXIS = new THREE.Vector3(0.52, 0.06, 0.85).normalize();       // reel axle: face turned towards the viewer
-const UP = new THREE.Vector3(0, 1, 0).sub(AXIS.clone().multiplyScalar(AXIS.y)).normalize();
-const FRONT = new THREE.Vector3().crossVectors(UP, AXIS).normalize(); // in the reel plane, towards the camera
-if (FRONT.z < 0) FRONT.negate();
-const REEL_Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS);
-const pts = [], wid = [];               // position + "width direction" per sample
-const TURNS = 0.97;                     // just under one wrap, so the inner end never meets the exit
-{
-  const n = 260;
-  for (let i = 0; i <= n; i++) {        // wound round the reel, spiralling out to the exit point
-    const t = i / n, th = TURNS * Math.PI * 2 * (1 - t);      // th -> 0 = front edge of the reel
-    const r = R - 0.07 * (1 - t);
-    pts.push(FRONT.clone().multiplyScalar(Math.cos(th) * r).addScaledVector(UP, Math.sin(th) * r));
-    wid.push(AXIS.clone());
-  }
-  // straight down off the front edge, then curling gently forward
-  const E = pts[pts.length - 1].clone();
-  const curve = new THREE.CubicBezierCurve3(
-    E, E.clone().addScaledVector(UP, -1.4),
-    E.clone().addScaledVector(UP, -2.7).add(new THREE.Vector3(0, 0, 0.9)),
-    E.clone().addScaledVector(UP, -4.6).add(new THREE.Vector3(-0.2, 0, 2.3)));
-  const FACE = new THREE.Vector3(1, 0, -0.12).normalize();           // width that faces the camera
-  const m = 220;
-  for (let i = 1; i <= m; i++) {
-    const t = i / m, p = curve.getPoint(t), T = curve.getTangent(t);
-    const k = THREE.MathUtils.smootherstep(t, 0.3, 0.95);    // slow, late turn: no corkscrew near the reel
-    const w = AXIS.clone().lerp(FACE, k);
-    w.sub(T.clone().multiplyScalar(w.dot(T))).normalize();
-    pts.push(p); wid.push(w);
-  }
-}
-// arc length -> texture u (u decreases along the path so frames read left-to-right once facing you)
-const sArr = [0];
-for (let i = 1; i < pts.length; i++) sArr.push(sArr[i - 1] + pts[i].distanceTo(pts[i - 1]));
-const U_PER_LEN = 1 / (FL * NF);
-
-const pos = new Float32Array(pts.length * 2 * 3), uv = new Float32Array(pts.length * 2 * 2), idx = [];
-pts.forEach((p, i) => {
-  const w = wid[i].clone().multiplyScalar(SH / 2), u = -sArr[i] * U_PER_LEN;
-  pos.set([p.x + w.x, p.y + w.y, p.z + w.z, p.x - w.x, p.y - w.y, p.z - w.z], i * 6);
-  uv.set([u, 0, u, 1], i * 4);           // v=0 on the +width edge: keeps pictures un-mirrored when hanging
-  if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-});
-const filmGeo = new THREE.BufferGeometry();
-filmGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-filmGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-filmGeo.setIndex(idx);
-const film = new THREE.Mesh(filmGeo, new THREE.MeshBasicMaterial({
-  map: filmTex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, fog: true,
-}));
-
-/* ---------- The reel: back flange with cut-outs, hub and spokes ---------- */
-const reelPose = new THREE.Group();
-reelPose.quaternion.copy(REEL_Q);
-const reel = new THREE.Group();          // spins inside its pose
-reelPose.add(reel);
-{
-  const metal = new THREE.MeshBasicMaterial({ color: 0x2b2f38, fog: true, side: THREE.DoubleSide });
-  const rim = new THREE.MeshBasicMaterial({ color: 0xff4d2e, fog: true, side: THREE.DoubleSide });
-  const shape = new THREE.Shape(); shape.absarc(0, 0, R + 0.32, 0, Math.PI * 2, false);
-  for (let k = 0; k < 3; k++) {                       // three classic window cut-outs
-    const a = k * (Math.PI * 2 / 3) + Math.PI / 2, h = new THREE.Path();
-    h.absarc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, R * 0.3, 0, Math.PI * 2, true);
-    shape.holes.push(h);
-  }
-  const hub = new THREE.Path(); hub.absarc(0, 0, 0.09, 0, Math.PI * 2, true); shape.holes.push(hub);
-  const flange = new THREE.Mesh(new THREE.ShapeGeometry(shape, 48), metal);
-  flange.position.z = -SH / 2 - 0.04;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(R + 0.29, R + 0.34, 64), rim);
-  ring.position.z = -SH / 2 - 0.03;
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, SH + 0.06, 32, 1, true), metal);
-  core.rotation.x = Math.PI / 2;
-  reel.add(flange, ring, core);
-  for (let k = 0; k < 3; k++) {                       // spokes from hub to the wound film
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(R - 0.36, 0.07, SH * 0.9), metal);
-    const a = k * (Math.PI * 2 / 3) - Math.PI / 6;
-    sp.position.set(Math.cos(a) * (0.3 + (R - 0.36) / 2), Math.sin(a) * (0.3 + (R - 0.36) / 2), 0);
-    sp.rotation.z = a;
-    reel.add(sp);
-  }
-}
-
-const rig = new THREE.Group();     // reel + film
-rig.add(reelPose, film);
-const tilt = new THREE.Group();    // mouse parallax on top of the pose
-tilt.add(rig);
+/* ---------- Model ---------- */
+const buddy = new THREE.Group();          // whole thing, used for layout
+const tilt = new THREE.Group();           // placement + scale
+tilt.add(buddy);
 scene.add(tilt);
 
-/* drifting dust for depth */
-{
-  const n = 240, p = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - .5) * 18; p[i * 3 + 1] = (Math.random() - .5) * 10; p[i * 3 + 2] = (Math.random() - .5) * 10; }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
-  const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.025, transparent: true, opacity: .2, fog: true }));
-  dust.name = "dust"; scene.add(dust);
+// tripod: three splayed legs, centre column, pan head
+const tripod = new THREE.Group();
+buddy.add(tripod);
+const LEG_TOP = new THREE.Vector3(0, -0.85, 0);
+for (let i = 0; i < 3; i++) {
+  const a = i / 3 * Math.PI * 2 + Math.PI / 6;
+  const foot = new THREE.Vector3(Math.cos(a) * 1.15, -3.2, Math.sin(a) * 1.15);
+  const len = LEG_TOP.distanceTo(foot);
+  const leg = mesh(new THREE.CylinderGeometry(.06, .045, len, 6), M.mid);
+  leg.position.copy(LEG_TOP).lerp(foot, .5);
+  leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), LEG_TOP.clone().sub(foot).normalize());
+  tripod.add(leg);
+  tripod.add(mesh(new THREE.CylinderGeometry(.09, .09, .06, 6), M.dark, foot.x, foot.y + .03, foot.z));          // rubber foot
+  const clamp = mesh(new THREE.BoxGeometry(.13, .1, .13), M.metal);                                              // leg lock
+  clamp.position.copy(LEG_TOP).lerp(foot, .55);
+  tripod.add(clamp);
 }
+tripod.add(mesh(new THREE.CylinderGeometry(.22, .26, .18, 8), M.dark, 0, -0.85, 0));    // spider
+tripod.add(mesh(new THREE.CylinderGeometry(.07, .07, .7, 6), M.metal, 0, -0.55, 0));    // column
+tripod.add(mesh(new THREE.CylinderGeometry(.2, .22, .12, 8), M.dark, 0, -0.2, 0));      // pan base
 
-/* ---------- Layout: fit the rig into the right part of the monitor ---------- */
-const box = new THREE.Box3(), size = new THREE.Vector3(), center = new THREE.Vector3();
+// pan (yaw) and tilt (pitch) pivots on top of the tripod
+const pan = new THREE.Group(); pan.position.y = -0.12; buddy.add(pan);
+const pitch = new THREE.Group(); pitch.position.y = 0.12; pan.add(pitch);
+const head = new THREE.Group(); pitch.add(head);          // camera body, recoils on a shot
+const handle = mesh(new THREE.CylinderGeometry(.04, .04, 1.2, 6).rotateX(Math.PI / 2), M.dark, -.35, -.02, -1.25); // pan handle
+handle.rotation.x = -.35;
+pan.add(handle);
+
+head.add(mesh(new THREE.BoxGeometry(1.25, .95, 1.7), M.body, 0, .45, -.05));             // main body
+head.add(mesh(new THREE.BoxGeometry(1.29, .14, 1.74), M.bodyLight, 0, .02, -.05));       // base plate stripe
+head.add(mesh(new THREE.BoxGeometry(.5, .42, .5), M.mid, -.12, .55, -1.05));             // back block
+head.add(mesh(new THREE.CylinderGeometry(.16, .2, .38, 8).rotateX(Math.PI / 2), M.dark, -.28, .62, -1.35)); // eyepiece
+head.add(mesh(new THREE.BoxGeometry(.24, .5, .9), M.bodyLight, .74, .45, -.05));         // side door
+head.add(mesh(new THREE.BoxGeometry(.06, .2, .2), M.metal, .88, .5, .15));               // door latch
+
+// film magazine: two reels on top
+const reels = [];
+function reel(z, r) {
+  const g = new THREE.Group();
+  g.position.set(0, .92 + r, z);
+  g.rotation.z = Math.PI / 2;                              // axle along x, so the reel faces sideways
+  g.add(mesh(new THREE.CylinderGeometry(r, r, .34, 10), M.dark));
+  g.add(mesh(new THREE.CylinderGeometry(r * .3, r * .3, .38, 6), M.metal));
+  for (let k = 0; k < 3; k++) {                            // spokes on both faces, so the spin reads
+    for (const s of [-1, 1]) {
+      const spoke = mesh(new THREE.BoxGeometry(r * 1.7, .02, .08), M.bodyLight, 0, s * .175, 0);
+      spoke.rotation.y = k * Math.PI / 3;
+      g.add(spoke);
+    }
+  }
+  head.add(g); reels.push(g);
+}
+reel(.38, .42); reel(-.55, .36);
+
+// lens: low-poly barrel, hood, glass "eye" with an iris and a glint
+const lens = new THREE.Group(); lens.position.set(0, .45, .8); head.add(lens);
+const barrel = new THREE.Group(); lens.add(barrel);          // slides out on hover (zoom)
+barrel.add(mesh(new THREE.CylinderGeometry(.42, .42, .3, 10).rotateX(Math.PI / 2), M.mid, 0, 0, .15));
+barrel.add(mesh(new THREE.CylinderGeometry(.44, .44, .07, 10).rotateX(Math.PI / 2), M.accent, 0, 0, .3)); // orange focus ring
+barrel.add(mesh(new THREE.CylinderGeometry(.38, .38, .35, 10).rotateX(Math.PI / 2), M.dark, 0, 0, .5));
+barrel.add(mesh(new THREE.CylinderGeometry(.52, .4, .22, 10, 1, true).rotateX(Math.PI / 2), M.dark, 0, 0, .76)); // hood
+barrel.add(mesh(new THREE.CircleGeometry(.36, 20), M.glass, 0, 0, .68));
+const iris = mesh(new THREE.CircleGeometry(.17, 14), new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, 0, .685); barrel.add(iris);
+barrel.add(mesh(new THREE.CircleGeometry(.07, 10), M.white, -.13, .14, .69));
+barrel.add(mesh(new THREE.CircleGeometry(.03, 8), M.white, .12, -.1, .69));
+
+// record light on the front of the body
+const rec = mesh(new THREE.SphereGeometry(.07, 8, 6), M.rec, .45, .82, .8);
+head.add(rec);
+
+// soft floor shadow
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShadowMaterial({ opacity: .35 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -3.2; floor.receiveShadow = true;
+buddy.add(floor);
+
+buddy.rotation.y = -0.35;                  // three-quarter view by default
+
+/* ---------- Layout: buddy sits in the right part of the monitor ---------- */
+const box = new THREE.Box3(), size = new THREE.Vector3();
 function layout() {
   const w = wrap.clientWidth, h = wrap.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  const visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z, visW = visH * camera.aspect;
-  // measure the rig un-tilted (refresh matrices first, or a stale parent transform skews the box)
-  tilt.scale.setScalar(1); tilt.position.set(0, 0, 0); tilt.rotation.set(0, 0, 0);
+  const visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
+  const visW = visH * camera.aspect;
+  buddy.remove(floor);                                     // measure the model, not the shadow plane
+  tilt.position.set(0, 0, 0); tilt.scale.setScalar(1);
   tilt.updateMatrixWorld(true);
-  box.setFromObject(rig); box.getSize(size); box.getCenter(center);
-  // the film tail runs off the bottom edge on purpose, so fit on the reel's width and the upper part
-  const s = Math.min((visW * 0.42) / size.x, (visH * 0.95) / size.y, 1.25);
+  box.setFromObject(buddy); box.getSize(size);
+  buddy.add(floor);
+  const s = Math.min(visW * 0.3 / size.x, visH * 0.62 / size.y);
   tilt.scale.setScalar(s);
-  tilt.position.x = visW / 2 - visW * 0.05 - box.max.x * s;
-  tilt.position.y = visH / 2 - visH * 0.08 - box.max.y * s;   // the loop re-applies the mouse tilt
+  const cx = (box.max.x + box.min.x) / 2, cy = (box.max.y + box.min.y) / 2;
+  tilt.position.set(visW * 0.27 - cx * s, camera.position.y - cy * s - visH * 0.02, 0);
 }
 new ResizeObserver(layout).observe(wrap);
 layout();
 
-/* ---------- Interaction ---------- */
-const pointer = new THREE.Vector2(-9, -9);
-const ray = new THREE.Raycaster();
-const BASE = 0.012;                 // film speed, world units per frame
-let speed = BASE, hovered = -1;
-let dragging = false, dragX = 0, moved = 0;
-let tX = 0, tY = 0, cX = 0, cY = 0;
-
-const cv = renderer.domElement;
-function setPointer(e) {
-  const r = cv.getBoundingClientRect();
-  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-  pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
-  tX = -pointer.y * 0.1; tY = pointer.x * 0.16;
+/* ---------- Aiming: the lens follows the cursor anywhere on the page ---------- */
+const ndc = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
+const aimPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -4);   // the plane z = 4, between buddy and viewer
+const aimPoint = new THREE.Vector3(), local = new THREE.Vector3(), headOff = new THREE.Vector3(0, .57, 0);
+let hasPointer = false, lastMove = 0;
+let yaw = 0, pit = 0, tYaw = 0, tPit = 0;
+addEventListener("pointermove", e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  hasPointer = true; lastMove = performance.now();
   const tx = e.clientX - r.left, ty = e.clientY - r.top;
   const flip = tx + 14 + tip.offsetWidth > r.width - 8;
   tip.style.transform = `translate(${flip ? tx - 14 - tip.offsetWidth : tx + 14}px, ${ty + 14}px)`;
-}
-cv.addEventListener("pointermove", e => {
-  setPointer(e);
-  if (dragging) { const dx = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(dx); speed = -dx * 0.02; }
-});
-cv.addEventListener("pointerdown", e => { dragging = true; moved = 0; dragX = e.clientX; cv.setPointerCapture(e.pointerId); wrap.classList.add("grabbing"); });
-const endDrag = () => { dragging = false; wrap.classList.remove("grabbing"); };
-cv.addEventListener("pointerup", () => {
-  endDrag();
-  if (moved < 6 && hovered >= 0 && window.openVideo) {
-    const [id, title, , , start] = clips[hovered];
-    window.openVideo(id, start || 0, title);
-  }
-});
-cv.addEventListener("pointercancel", endDrag);
-cv.addEventListener("pointerleave", () => { pointer.set(-9, -9); tX = 0; tY = 0; });
-let lastY = scrollY;
-addEventListener("scroll", () => { speed += (scrollY - lastY) * 0.0006; lastY = scrollY; }, { passive: true });
+}, { passive: true });
+document.addEventListener("pointerleave", () => { hasPointer = false; });
 
-// which frame is under the pointer? uv.x + texture offset gives the place in the strip
-function frameAt(hit) {
-  if (!hit || !hit.uv) return -1;
-  const a = THREE.MathUtils.euclideanModulo(hit.uv.x + filmTex.offset.x, 1) * NF;
-  const i = Math.floor(a), fx = (a - i) * FW, fy = (1 - hit.uv.y) * FH;
-  return fx > GAP / 2 && fx < GAP / 2 + IMG_H && fy > BAND && fy < BAND + IMG_W ? i % NF : -1;
+/* ---------- Click: take a photo ---------- */
+const LINES = ["Say cheese.", "Got your good side.", "That's a keeper.", "One more for safety.", "Perfect. Moving on to the edit.", "Nice. Very main character."];
+let shot = 0, lineI = 0, audio, toastT;
+function shutter() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audio.currentTime;
+    for (const [at, dur, gain] of [[0, .03, .5], [.07, .045, .35]]) {          // two short mechanical clicks
+      const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * dur), audio.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const src = audio.createBufferSource(); src.buffer = buf;
+      const f = audio.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2400; f.Q.value = .8;
+      const g = audio.createGain(); g.gain.value = gain;
+      src.connect(f).connect(g).connect(audio.destination);
+      src.start(t0 + at);
+    }
+  } catch { /* sound is optional */ }
 }
+function takePhoto() {
+  shot = 1;
+  shutter();
+  flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
+  const t = document.getElementById("toast");
+  if (t) {
+    t.textContent = LINES[lineI++ % LINES.length];
+    t.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+}
+let hovered = false, downAt = null;
+const cv = renderer.domElement;
+cv.addEventListener("pointerdown", e => { if (hovered) downAt = [e.clientX, e.clientY]; });
+cv.addEventListener("pointerup", e => {
+  if (downAt && hovered && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6) takePhoto();
+  downAt = null;
+});
 
 /* ---------- Loop (only while visible) ---------- */
-let running = false, raf = 0, last = performance.now();
-const dust = scene.getObjectByName("dust");
+let running = false, raf = 0, last = performance.now(), t = 0;
+const hitBox = new THREE.Box3();
+// the head's bounds in its own space, measured once (the hover test then just transforms it)
+head.updateMatrixWorld(true);
+const headBox = new THREE.Box3().setFromObject(head).applyMatrix4(head.matrixWorld.clone().invert()).expandByScalar(.05);
 function frame(now) {
-  const dt = Math.min((now - last) / 16.67, 3); last = now;
-  const target = hovered >= 0 ? 0 : BASE;                          // hold still while aiming at a frame
-  if (!dragging) speed += (target - speed) * (hovered >= 0 ? 0.2 : 0.05) * dt;
-  filmTex.offset.x += speed * U_PER_LEN * dt;                         // film travels off the reel
-  reel.rotation.z += (speed / R) * dt;                                // reel turns to match
-  cX += (tX - cX) * 0.06 * dt; cY += (tY - cY) * 0.06 * dt;
-  tilt.rotation.set(cX, cY, 0);
-  dust.rotation.y += 0.0004 * dt;
+  const dt = Math.min((now - last) / 16.67, 3); last = now; t += dt / 60;
+  const ease = k => 1 - Math.pow(1 - k, dt);
 
-  ray.setFromCamera(pointer, camera);
-  const f = dragging ? -1 : frameAt(ray.intersectObject(film, false)[0]);
-  if (f !== hovered) {
-    hovered = f;
-    wrap.classList.toggle("pointing", f >= 0);
-    if (f >= 0) { tip.textContent = `▶ ${clips[f][1]}`; tip.classList.add("on"); } else tip.classList.remove("on");
+  // where to look: the cursor, or a lazy look-around once it has been still for a while
+  tilt.updateMatrixWorld(true);
+  const idle = !hasPointer || now - lastMove > 4000;
+  if (!idle) {
+    ray.setFromCamera(ndc, camera);
+    if (ray.ray.intersectPlane(aimPlane, aimPoint)) {
+      local.copy(aimPoint); buddy.worldToLocal(local);
+      local.sub(pan.position).sub(headOff);
+      tYaw = THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -1.3, 1.3);
+      tPit = THREE.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -.55, .5);
+    }
+  } else {
+    tYaw = Math.sin(t * .35) * .7 + .35;
+    tPit = Math.sin(t * .5) * .12;
   }
+  yaw += (tYaw - yaw) * ease(.08); pit += (tPit - pit) * ease(.08);
+  pan.rotation.y = yaw; pitch.rotation.x = pit;
+
+  // hover: pointer on the camera head? the lens zooms out and the iris focuses
+  head.updateMatrixWorld(true);
+  hitBox.copy(headBox).applyMatrix4(head.matrixWorld);
+  ray.setFromCamera(ndc, camera);
+  const h = hasPointer && ray.ray.intersectsBox(hitBox);
+  if (h !== hovered) { hovered = h; wrap.classList.toggle("pointing", h); tip.classList.toggle("on", h); }
+  barrel.position.z += ((hovered ? .18 : 0) - barrel.position.z) * ease(.15);
+  const irisS = hovered ? .7 : 1;
+  if (shot > 0) {                                                          // shot: recoil + iris snap
+    shot = Math.max(0, shot - .045 * dt);
+    const k = Math.sin(shot * Math.PI);
+    head.position.z = -k * .12; head.rotation.x = -k * .06;
+    iris.scale.setScalar(.3 + (1 - shot) * .7 * irisS);
+  } else {
+    iris.scale.setScalar(iris.scale.x + (irisS - iris.scale.x) * ease(.15));
+  }
+
+  // reels spin, record light blinks, the whole buddy breathes a little
+  reels.forEach((r, i) => r.rotation.y += (i ? -.03 : .025) * dt * (hovered ? 2.5 : 1));
+  const on = Math.floor(t * 1.4) % 2 === 0;
+  M.rec.emissiveIntensity = on ? 2.2 : .15;
+  buddy.position.y = Math.sin(t * 1.6) * .03;
 
   renderer.render(scene, camera);
   if (!wrap.classList.contains("ready")) { wrap.classList.add("ready"); monitor.classList.add("has3d"); }
