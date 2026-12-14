@@ -15,7 +15,7 @@ const fade = document.createElement("div");
 fade.className = "monitor-fade";
 const tip = document.createElement("div");
 tip.className = "clip-tip mono";
-tip.textContent = "Click to take a photo";
+tip.textContent = "Click for a photo · drag to push";
 const flash = document.createElement("div");
 flash.className = "cam-flash";
 monitor.prepend(fade);
@@ -68,8 +68,12 @@ tilt.add(buddy);
 scene.add(tilt);
 
 // tripod: three splayed legs, centre column, pan head
+// topple pivots at the feet, so a push tips the whole camera over around the floor
+const FLOOR_Y = -3.2;
+const topple = new THREE.Group(); topple.position.y = FLOOR_Y; buddy.add(topple);
+const stand = new THREE.Group(); stand.position.y = -FLOOR_Y; topple.add(stand);
 const tripod = new THREE.Group();
-buddy.add(tripod);
+stand.add(tripod);
 const LEG_TOP = new THREE.Vector3(0, -0.85, 0);
 for (let i = 0; i < 3; i++) {
   const a = i / 3 * Math.PI * 2 + Math.PI / 6;
@@ -89,7 +93,7 @@ tripod.add(mesh(new THREE.CylinderGeometry(.07, .07, .7, 6), M.metal, 0, -0.55, 
 tripod.add(mesh(new THREE.CylinderGeometry(.2, .22, .12, 8), M.dark, 0, -0.2, 0));      // pan base
 
 // pan (yaw) and tilt (pitch) pivots on top of the tripod
-const pan = new THREE.Group(); pan.position.y = -0.12; buddy.add(pan);
+const pan = new THREE.Group(); pan.position.y = -0.12; stand.add(pan);
 const pitch = new THREE.Group(); pitch.position.y = 0.12; pan.add(pitch);
 const head = new THREE.Group(); pitch.add(head);          // camera body, recoils on a shot
 const handle = mesh(new THREE.CylinderGeometry(.04, .04, 1.2, 6).rotateX(Math.PI / 2), M.dark, -.35, -.02, -1.25); // pan handle
@@ -213,13 +217,82 @@ function takePhoto() {
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600);
   }
 }
+/* ---------- Push: drag the camera to tip it over ---------- */
+// fall angle th around a horizontal axis, angular speed om (radians per 60fps frame)
+const FALL = { state: "up", th: 0, om: 0, timer: 0, axis: new THREE.Vector3(0, 0, 1), thudded: false };
+const LIE = 1.36;                               // resting angle once it's on the floor
+const Y = new THREE.Vector3(0, 1, 0);
+const OUCH = ["Ouch.", "Hey! I was filming.", "Okay, okay, I'm up.", "That's going in the blooper reel.", "Unsteady cam."];
+let ouchI = 0;
+function say(msg) {
+  const t = document.getElementById("toast");
+  if (!t) return;
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600);
+}
+function thud(strength) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const dur = .18, buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * dur), audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+    const src = audio.createBufferSource(); src.buffer = buf;
+    const f = audio.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 220;
+    const g = audio.createGain(); g.gain.value = Math.min(1.6, .5 + strength * 8);
+    src.connect(f).connect(g).connect(audio.destination); src.start();
+  } catch { /* sound is optional */ }
+}
+function push(dx, dy) {
+  if (FALL.state !== "up") return;
+  // the screen drag direction becomes the fall direction (right = falls right, down = falls towards you)
+  // sideways pushes also tip it away from you, and there's less room on the right, so it lands in frame
+  const dir = new THREE.Vector3(dx > 0 ? dx * .4 : dx * .8, 0, dy * .8 - Math.abs(dx) * .55);
+  const len = Math.hypot(dx, dy);
+  if (!len) return;
+  dir.normalize();
+  FALL.axis.set(dir.z, 0, -dir.x).applyAxisAngle(Y, -buddy.rotation.y).normalize();   // tip axis in buddy space
+  FALL.om = Math.min(.09, len * .0009);
+  FALL.thudded = false;
+  if (len > 45) FALL.state = "falling";                                              // small nudge = just a wobble
+}
+
 let hovered = false, downAt = null;
 const cv = renderer.domElement;
-cv.addEventListener("pointerdown", e => { if (hovered) downAt = [e.clientX, e.clientY]; });
-cv.addEventListener("pointerup", e => {
-  if (downAt && hovered && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6) takePhoto();
-  downAt = null;
+cv.addEventListener("pointerdown", e => {
+  if (!hovered) return;
+  e.preventDefault();                                   // no text selection while dragging
+  downAt = [e.clientX, e.clientY];
+  wrap.classList.add("grabbing");
 });
+addEventListener("pointerup", e => {
+  if (!downAt) return;
+  const dx = e.clientX - downAt[0], dy = e.clientY - downAt[1];
+  downAt = null; wrap.classList.remove("grabbing");
+  if (Math.hypot(dx, dy) < 6) { if (hovered && FALL.state === "up") takePhoto(); }
+  else push(dx, dy);
+});
+
+function stepFall(dt) {
+  const F = FALL;
+  if (F.state === "falling") {
+    F.om += .0028 * Math.sin(Math.max(F.th, .05)) * dt;          // gravity: tips faster the further it leans
+    F.th += F.om * dt;
+    if (F.th >= LIE) {
+      F.th = LIE;
+      if (!F.thudded) { thud(F.om); F.thudded = true; bump = 1; }
+      if (F.om > .012) F.om = -F.om * .32;                         // bounce
+      else { F.om = 0; F.state = "down"; F.timer = 0; say(OUCH[ouchI++ % OUCH.length]); }
+    }
+  } else if (F.state === "down") {
+    F.timer += dt / 60;
+    if (F.timer > 1.8) F.state = "rising";
+  } else {                                                          // up or rising: springy return to upright
+    F.om += (-.022 * F.th - .13 * F.om) * dt;
+    F.th += F.om * dt;
+    if (F.state === "rising" && Math.abs(F.th) < .003 && Math.abs(F.om) < .002) F.state = "up";
+  }
+  topple.quaternion.setFromAxisAngle(F.axis, F.th);
+}
+let bump = 0;
 
 /* ---------- Loop (only while visible) ---------- */
 let running = false, raf = 0, last = performance.now(), t = 0;
@@ -246,6 +319,7 @@ function frame(now) {
     tYaw = Math.sin(t * .35) * .7 + .35;
     tPit = Math.sin(t * .5) * .12;
   }
+  if (FALL.state !== "up") { tYaw = Math.sin(t * 9) * .15 * (FALL.state === "down"); tPit = -.2; }   // dazed
   yaw += (tYaw - yaw) * ease(.08); pit += (tPit - pit) * ease(.08);
   pan.rotation.y = yaw; pitch.rotation.x = pit;
 
@@ -270,7 +344,9 @@ function frame(now) {
   reels.forEach((r, i) => r.rotation.y += (i ? -.03 : .025) * dt * (hovered ? 2.5 : 1));
   const on = Math.floor(t * 1.4) % 2 === 0;
   M.rec.emissiveIntensity = on ? 2.2 : .15;
-  buddy.position.y = Math.sin(t * 1.6) * .03;
+  stepFall(dt);
+  bump *= Math.pow(.85, dt);
+  buddy.position.y = Math.sin(t * 1.6) * .03 * (FALL.state === "up") + Math.sin(bump * 12) * bump * .08;
 
   renderer.render(scene, camera);
   if (!wrap.classList.contains("ready")) { wrap.classList.add("ready"); monitor.classList.add("has3d"); }
