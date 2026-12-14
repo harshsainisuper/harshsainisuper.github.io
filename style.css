@@ -404,6 +404,10 @@ body.autoplay .tl-playhead{box-shadow:none}
 
 /* ============ Responsive ============ */
 @media (max-width:760px){
+  /* the rotating niche gets its own line, so a long or short word never reflows the hero */
+  .role{display:block}
+  .role-static{display:block}
+  .role-swap{display:inline-block;margin-top:.15em;white-space:nowrap}
   :root{--tl-h:54px}
   .tools .tool:not(.is-active):not([data-tool]){display:none}
   .tool kbd,.tl-hint,.tl-labels,.monitor-meta span:not(:last-child){display:none}
