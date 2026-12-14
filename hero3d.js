@@ -153,22 +153,27 @@ buddy.rotation.y = -0.35;                  // three-quarter view by default
 
 /* ---------- Layout: buddy sits in the right part of the monitor ---------- */
 const box = new THREE.Box3(), size = new THREE.Vector3();
+// framing state: fitK < 1 = zoomed out, offX/offY = slid sideways, to keep a fallen camera in frame
+let baseS = 1, fitK = 1, offX = 0, offY = 0, visW = 1, visH = 1;
+const basePos = new THREE.Vector3();
 function layout() {
   const w = wrap.clientWidth, h = wrap.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  const visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
-  const visW = visH * camera.aspect;
+  visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
+  visW = visH * camera.aspect;
   buddy.remove(floor);                                     // measure the model, not the shadow plane
   tilt.position.set(0, 0, 0); tilt.scale.setScalar(1);
   tilt.updateMatrixWorld(true);
   box.setFromObject(buddy); box.getSize(size);
   buddy.add(floor);
   const s = Math.min(visW * 0.3 / size.x, visH * 0.62 / size.y);
-  tilt.scale.setScalar(s);
+  baseS = s;
+  tilt.scale.setScalar(baseS * fitK);
   const cx = (box.max.x + box.min.x) / 2, cy = (box.max.y + box.min.y) / 2;
   tilt.position.set(visW * 0.27 - cx * s, camera.position.y - cy * s - visH * 0.02, 0);
+  basePos.copy(tilt.position); tilt.position.x += offX; tilt.position.y += offY;
 }
 new ResizeObserver(layout).observe(wrap);
 layout();
@@ -296,6 +301,41 @@ function stepFall(dt) {
 }
 let bump = 0;
 
+
+/* ---------- Framing: keep a tipping / fallen camera fully inside the hero ----------
+   First slide the view (like a camera operator panning), and only zoom out if it still doesn't fit. */
+const partBox = new THREE.Box3(), corner = new THREE.Vector3();
+const parts = []; stand.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); parts.push(o); } });
+const LIM = .94;                                            // small margin from the frame edge
+function screenBounds() {                                    // tight NDC bounds of every part of camera + tripod
+  tilt.updateMatrixWorld(true);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const m of parts) {
+    partBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? partBox.max.x : partBox.min.x, i & 2 ? partBox.max.y : partBox.min.y, i & 4 ? partBox.max.z : partBox.min.z).project(camera);
+      x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x); y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
+    }
+  }
+  return { x0, x1, y0, y1 };
+}
+function frameFallen(ease) {
+  let tK = 1, tX = 0, tY = 0;
+  if (FALL.state !== "up") {
+    const b = screenBounds();
+    // zoom out only if it's wider/taller than the frame
+    tK = Math.min(1, fitK * Math.min(2 * LIM / (b.x1 - b.x0), 2 * LIM / (b.y1 - b.y0)));
+    // then slide it back inside (NDC -> world: half the visible size per unit)
+    const sx = b.x1 > LIM ? LIM - b.x1 : b.x0 < -LIM ? -LIM - b.x0 : 0;
+    const sy = b.y1 > LIM ? LIM - b.y1 : b.y0 < -LIM ? -LIM - b.y0 : 0;
+    tX = offX + sx * visW / 2; tY = offY + sy * visH / 2;
+  }
+  const k = FALL.state === "up" ? ease(.06) : ease(.3);     // follow the fall quickly, settle back gently
+  fitK += (tK - fitK) * k; offX += (tX - offX) * k; offY += (tY - offY) * k;
+  tilt.scale.setScalar(baseS * fitK);
+  tilt.position.set(basePos.x + offX, basePos.y + offY, 0);
+}
+
 /* ---------- Loop (only while visible) ---------- */
 let running = false, raf = 0, last = performance.now(), t = 0;
 const hitBox = new THREE.Box3();
@@ -348,6 +388,7 @@ function frame(now) {
   const on = Math.floor(t * 1.4) % 2 === 0;
   M.rec.emissiveIntensity = on ? 2.2 : .15;
   stepFall(dt);
+  if (FALL.state !== "up" || fitK < .999 || Math.abs(offX) + Math.abs(offY) > .002) frameFallen(ease);
   bump *= Math.pow(.85, dt);
   buddy.position.y = Math.sin(t * 1.6) * .03 * (FALL.state === "up") + Math.sin(bump * 12) * bump * .08;
 
