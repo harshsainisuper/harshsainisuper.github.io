@@ -338,9 +338,6 @@ section{padding-top:clamp(72px,11vw,140px);padding-bottom:clamp(72px,11vw,140px)
 .section-head p{font-size:.85rem}
 
 /* work: text filters, borderless cards */
-.bins{gap:24px;border-bottom:1px solid var(--line);margin-bottom:32px}
-.bin{border:0;border-radius:0;background:none;padding:0 0 12px;margin-bottom:-1px;font-size:.9rem;border-bottom:1px solid transparent}
-.bin.is-active{background:none;border-bottom-color:var(--text)}
 .grid{gap:40px 24px}
 .card{border:0;background:none;border-radius:0;overflow:visible}
 .card:hover{transform:none}
