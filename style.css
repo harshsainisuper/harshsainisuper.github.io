@@ -282,6 +282,128 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(6px)}
   background:var(--text);color:var(--bg);font-size:.8rem;font-weight:600;pointer-events:none;width:max-content;max-width:90vw;text-align:center;transition:all .3s cubic-bezier(.2,.9,.2,1.2)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* ============ Minimal theme ============
+   One accent, greys for everything else, no boxes, glows, scanlines or gradients.
+   Overrides the richer rules above; kept in one block so it's easy to tune. */
+:root{
+  --bg:#0b0b0c; --panel:#0b0b0c; --panel-2:#141416; --line:#1f1f22; --line-2:#2e2e33;
+  --text:#ededee; --muted:#8e8e95; --dim:#5c5c63;
+  --c1:#3a3a40; --c2:#333338; --c3:#404046; --c4:#38383d; --c5:#424248; --c6:#36363b;
+  --display:"Inter Tight",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --radius:10px; --tl-h:52px;
+}
+body{background:var(--bg);background-image:none;font-size:16px;letter-spacing:-.005em}
+em{color:var(--muted)}
+.label{letter-spacing:.12em;font-size:.7rem;color:var(--dim)}
+section{padding-top:clamp(72px,11vw,140px);padding-bottom:clamp(72px,11vw,140px)}
+
+/* top bar: brand, timecode, hire */
+.topbar{background:#0b0b0ccc;border-bottom-color:transparent}
+.brand{font-weight:600;font-size:1rem;letter-spacing:-.01em}
+.brand-dot{width:7px;height:7px;box-shadow:none}
+.tools{display:none}
+.tc{margin-left:auto;font-weight:400;font-size:.75rem;color:var(--dim)}
+.rec{display:none}
+.btn{font-weight:500;transition:background .2s,border-color .2s,color .2s}
+.btn:hover{transform:none}
+.btn-primary{box-shadow:none}
+.btn-primary:hover{background:#ff6347}
+.btn-ghost{background:transparent;border-color:var(--line-2)}
+.btn-hire{background:transparent;color:var(--text);border:1px solid var(--line-2)}
+.btn-hire:hover{border-color:var(--text)}
+
+/* hero: no frame, just type */
+.monitor{border:0;background:none;border-radius:0;padding-left:0;padding-right:0}
+.monitor::before,.monitor-guides{display:none}
+.monitor-fade{background:linear-gradient(90deg,var(--bg) 0%,#0b0b0ce6 32%,#0b0b0c00 62%)}
+.monitor-meta{left:0;right:0;color:var(--dim)}
+.live{background:#6ee7a0;animation:none;box-shadow:none;width:6px;height:6px}
+.eyebrow{font-size:.75rem}
+.kinetic{font-weight:600;letter-spacing:-.04em}
+.kinetic .line{font-weight:400;color:var(--muted);letter-spacing:-.02em}
+.kinetic .line.big{font-weight:600;letter-spacing:-.055em;color:var(--text)}
+.role{font-weight:400;color:var(--muted)}
+.role-swap{background:none !important;color:var(--text);padding:0;border-radius:0;font-weight:500;
+  box-shadow:inset 0 -2px 0 var(--accent)}
+.clip-tip{border-radius:6px;font-weight:500}
+
+/* clients: a quiet line of names */
+.clients{padding-top:8px;padding-bottom:8px}
+.marquee-track{gap:48px}
+.marquee-track li{border:0;background:none;padding:0;font-weight:500;font-size:clamp(1.1rem,2vw,1.4rem);color:var(--dim)}
+.marquee-track li:hover{color:var(--text)}
+
+/* section heads */
+.section-head{margin-bottom:40px}
+.section-head h2,.about h2{font-weight:600;letter-spacing:-.04em;font-size:clamp(2rem,4.6vw,3.4rem);line-height:1}
+.section-head p{font-size:.85rem}
+
+/* work: text filters, borderless cards */
+.bins{gap:24px;border-bottom:1px solid var(--line);margin-bottom:32px}
+.bin{border:0;border-radius:0;background:none;padding:0 0 12px;margin-bottom:-1px;font-size:.9rem;border-bottom:1px solid transparent}
+.bin.is-active{background:none;border-bottom-color:var(--text)}
+.grid{gap:40px 24px}
+.card{border:0;background:none;border-radius:0;overflow:visible}
+.card:hover{transform:none}
+.thumb{border-radius:var(--radius)}
+.thumb::after,.tag,.clip-edge{display:none}
+.thumb img{filter:none}
+.card:hover .thumb img{transform:scale(1.03);filter:none}
+.play{background:#fff;box-shadow:none;width:48px;height:48px}
+.play::before{border-left-color:#0b0b0c;border-left-width:13px;border-top-width:8px;border-bottom-width:8px}
+.meta{padding:14px 0 0}
+.meta h3{font-weight:500;font-size:.98rem}
+.meta p{color:var(--dim)}
+
+/* playground: lines, not panels */
+.pg{border:0;background:none;padding:0}
+.pg-screen{border-color:var(--line);background:var(--panel-2)}
+.pg-stats div{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
+.pg-stats b{font-weight:500}
+.pg-timeline{background:none;border-color:var(--line)}
+.pg-clip{color:var(--text);border-radius:4px}
+.pg-clip::after{background:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 5px);opacity:.12}
+.pg-clip.boring{filter:none;opacity:.35}
+.pg-razor-line{box-shadow:none}
+
+/* reviews: plain quotes divided by hairlines */
+.comments{column-gap:48px}
+.cmt{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:20px 0 8px;margin-bottom:8px}
+.cmt.client{background:none;border-color:var(--line-2)}
+.cmt-head b{font-weight:500}
+.avatar{background:var(--panel-2) !important;color:var(--muted);font-weight:500;width:30px;height:30px;font-size:.8rem}
+.cmt p{font-size:1rem;color:#cfcfd3}
+
+/* about */
+.about-card{border:0;background:none;padding:0;border-radius:0}
+.portrait{border-radius:var(--radius);background:var(--panel-2)}
+.portrait::before{display:none}
+.portrait figcaption{display:none}
+.services{gap:0}
+.services li{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:16px 0}
+.services li:hover{transform:none}
+.svc-dot{display:none}
+.services b{font-weight:500}
+
+/* contact */
+.contact-title{font-weight:600;letter-spacing:-.05em;font-size:clamp(2.6rem,8vw,6rem)}
+.mail{font-weight:500;border:0;border-bottom:1px solid var(--line-2);border-radius:0;padding:.1em 0}
+.mail:hover{background:none;color:var(--text);border-color:var(--accent);transform:none}
+.socials a{background:none}
+
+/* timeline: slim, grey, active section white */
+.timeline{background:#0b0b0cf2;border-top-color:var(--line);padding-top:10px;padding-bottom:10px}
+.tl-labels,.tl-a,.tl-hint{display:none}
+.tl-clip{background:var(--panel-2);color:var(--muted);opacity:1;font-weight:400;font-size:.62rem}
+.tl-clip:hover{background:#1c1c20;opacity:1}
+.tl-clip.on{background:var(--text);color:var(--bg);box-shadow:none}
+.tl-playhead{top:-4px;bottom:-4px}
+.tl-playhead i{width:10px;height:8px}
+body.autoplay .tl-playhead{box-shadow:none}
+
+/* dialogs / toast */
+.player-inner,.help{border-color:var(--line);background:var(--bg)}
+
 /* ============ Responsive ============ */
 @media (max-width:760px){
   :root{--tl-h:54px}
